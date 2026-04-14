@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PNLE Exam Builder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Philippine Nursing Board Exam-style generator</p>
+          <h1>Build review exams from nursing references, notes, PDFs, and links.</h1>
+          <p class="lede">
+            Upload course files, paste source URLs, generate multiple-choice items, and run a timed mock exam that feels structured like a PNLE review session.
+          </p>
+        </div>
+        <div class="hero-card">
+          <p class="hero-card-label">What this app does</p>
+          <ul>
+            <li>Collects source material from files and links</li>
+            <li>Produces 4-option multiple-choice questions with rationales</li>
+            <li>Displays a timed exam with review and score breakdown</li>
+          </ul>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel panel-inputs">
+          <div class="panel-header">
+            <h2>1. Add source material</h2>
+            <p>Mix uploaded files with pasted URLs and a short exam brief.</p>
+          </div>
+
+          <label class="field">
+            <span>Upload files</span>
+            <input id="file-input" type="file" multiple accept=".txt,.pdf,.doc,.docx" />
+            <small>Supported now: `.txt`, `.pdf`, `.docx`. Legacy `.doc` uploads are accepted but may need manual conversion.</small>
+          </label>
+
+          <label class="field">
+            <span>Source links</span>
+            <textarea
+              id="link-input"
+              rows="4"
+              placeholder="Paste one URL per line. The app will try to fetch readable text from pages that allow browser access."
+            ></textarea>
+          </label>
+
+          <label class="field">
+            <span>Exam brief</span>
+            <textarea
+              id="brief-input"
+              rows="5"
+              placeholder="Example: Focus on maternal and child nursing, prioritization, pharmacology safety, delegation, infection control, and community health."
+            ></textarea>
+          </label>
+
+          <div class="source-actions">
+            <button id="process-sources-button" class="button button-secondary">Process sources</button>
+            <span id="source-status" class="status">Waiting for input.</span>
+          </div>
+
+          <div class="source-preview">
+            <div class="subheader">
+              <h3>Compiled source preview</h3>
+              <button id="clear-sources-button" class="button button-ghost">Clear</button>
+            </div>
+            <textarea id="source-preview" rows="12" readonly placeholder="Processed content will appear here."></textarea>
+          </div>
+        </section>
+
+        <section class="panel panel-controls">
+          <div class="panel-header">
+            <h2>2. Configure the exam</h2>
+            <p>Choose the generation path and shape the practice test.</p>
+          </div>
+
+          <div class="grid">
+            <label class="field">
+              <span>Generation mode</span>
+              <select id="generation-mode">
+                <option value="ai">AI-assisted (recommended)</option>
+                <option value="local">Local draft generator</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Questions</span>
+              <input id="question-count" type="number" min="5" max="100" value="25" />
+            </label>
+
+            <label class="field">
+              <span>Time limit (minutes)</span>
+              <input id="time-limit" type="number" min="10" max="240" value="60" />
+            </label>
+
+            <label class="field">
+              <span>Difficulty mix</span>
+              <select id="difficulty">
+                <option value="board-style">Board-style blend</option>
+                <option value="easy">Mostly recall</option>
+                <option value="moderate">Clinical application</option>
+                <option value="hard">Heavy prioritization and analysis</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="ai-settings" class="ai-settings">
+            <div class="grid">
+              <label class="field">
+                <span>Model</span>
+                <input id="model-input" type="text" value="gpt-4.1-mini" />
+              </label>
+            </div>
+
+            <p class="note">
+              AI mode now uses the server endpoint. Set `OPENAI_API_KEY` on the server before starting locally or deploying publicly.
+            </p>
+          </div>
+
+          <div class="generator-actions">
+            <button id="generate-exam-button" class="button">Generate exam</button>
+            <button id="load-sample-button" class="button button-ghost">Load sample exam</button>
+          </div>
+          <p id="generator-status" class="status">No exam generated yet.</p>
+        </section>
+      </main>
+
+      <section id="exam-panel" class="panel exam-panel hidden">
+        <div class="exam-header">
+          <div>
+            <p class="eyebrow">Mock Exam</p>
+            <h2 id="exam-title">PNLE-style Practice Exam</h2>
+            <p id="exam-subtitle" class="exam-subtitle">Timed multiple-choice session</p>
+          </div>
+          <div class="exam-meta">
+            <div class="pill">
+              <span>Timer</span>
+              <strong id="timer-display">00:00</strong>
+            </div>
+            <div class="pill">
+              <span>Progress</span>
+              <strong id="progress-display">0 / 0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="exam-layout">
+          <aside class="question-nav">
+            <div class="subheader">
+              <h3>Question map</h3>
+              <button id="submit-exam-button" class="button button-secondary">Submit exam</button>
+            </div>
+            <div id="question-nav-grid" class="question-nav-grid"></div>
+          </aside>
+
+          <section class="question-stage">
+            <div id="question-card" class="question-card"></div>
+            <div class="question-actions">
+              <button id="previous-button" class="button button-ghost">Previous</button>
+              <button id="next-button" class="button">Next</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="results-panel" class="panel hidden">
+        <div class="panel-header">
+          <h2>Results and rationales</h2>
+          <p>Review your score, answer patterns, and each item explanation.</p>
+        </div>
+
+        <div class="results-summary">
+          <div class="score-card">
+            <span>Score</span>
+            <strong id="score-display">0%</strong>
+          </div>
+          <div class="score-card">
+            <span>Correct</span>
+            <strong id="correct-display">0</strong>
+          </div>
+          <div class="score-card">
+            <span>Total items</span>
+            <strong id="total-display">0</strong>
+          </div>
+        </div>
+
+        <div id="results-list" class="results-list"></div>
+      </section>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
